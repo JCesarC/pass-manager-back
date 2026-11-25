@@ -11,6 +11,7 @@ import { authenticate, PublicRoute } from '../../middlewares';
 
 export const PUBLIC_ROUTES: PublicRoute[] = [
   { method: 'POST', path: '/auth/register' },
+  { method: 'POST', path: '/auth/prelogin' },
   { method: 'POST', path: '/auth/login' },
   { method: 'POST', path: '/auth/refresh' },
   { method: 'POST', path: '/auth/logout' },

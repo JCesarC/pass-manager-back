@@ -226,6 +226,30 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"PreloginResponse": {
+				"properties": {
+					"kdf": {
+						"$ref": "#/components/schemas/Kdf"
+					}
+				},
+				"required": [
+					"kdf"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"PreloginInput": {
+				"properties": {
+					"email": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"email"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"LoginResponse": {
 				"properties": {
 					"accessToken": {
@@ -880,6 +904,117 @@
 						"application/json": {
 							"schema": {
 								"$ref": "#/components/schemas/RegisterUserInput"
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/auth/prelogin": {
+			"post": {
+				"operationId": "prelogin",
+				"responses": {
+					"200": {
+						"description": "Ok",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PreloginResponse"
+								},
+								"examples": {
+									"Example 1": {
+										"value": {
+											"kdf": {
+												"name": "PBKDF2-SHA256",
+												"iterations": 600000,
+												"salt": "AAECAwQFBgcICQoLDA0ODw=="
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Invalid email",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponseBody"
+								},
+								"examples": {
+									"Example 1": {
+										"value": {
+											"error": {
+												"code": "VALIDATION_ERROR",
+												"message": "The request is invalid.",
+												"details": [
+													{
+														"path": "email",
+														"message": "\"email\" must be a valid email"
+													}
+												]
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Request sent from an untrusted origin (cross-site request)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponseBody"
+								},
+								"examples": {
+									"Example 1": {
+										"value": {
+											"error": {
+												"code": "FORBIDDEN",
+												"message": "Cross-site requests are not allowed."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests from this IP",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponseBody"
+								},
+								"examples": {
+									"Example 1": {
+										"value": {
+											"error": {
+												"code": "RATE_LIMITED",
+												"message": "Too many requests. Please try again later."
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				},
+				"description": "Returns the parameters needed to derive the authHash. Unknown emails receive deterministic fake\nparameters, so the response never reveals whether an account exists.",
+				"summary": "Get the key derivation parameters for an email",
+				"tags": [
+					"Auth"
+				],
+				"security": [],
+				"parameters": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/PreloginInput"
 							}
 						}
 					}

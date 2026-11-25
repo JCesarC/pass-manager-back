@@ -30,6 +30,10 @@ export interface LoginInput {
   authHash: string;
 }
 
+export interface PreloginInput {
+  email: string;
+}
+
 export interface UserKeysInput {
   kdf: Kdf;
   protectedUserKey: EncString;
@@ -55,6 +59,10 @@ export const registerUserValidator = Joi.object<RegisterUserInput>({
   authHash: authHashSchema.required(),
   kdf: kdfSchema.required(),
   protectedUserKey: protectedUserKeySchema.required(),
+});
+
+export const preloginValidator = Joi.object<PreloginInput>({
+  email: email.required(),
 });
 
 export const loginValidator = Joi.object<LoginInput>({

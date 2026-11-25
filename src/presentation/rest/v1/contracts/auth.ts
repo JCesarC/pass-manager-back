@@ -22,6 +22,10 @@ export interface UserKeys {
 
 export interface LoginResponse extends SessionResponse, UserKeys {}
 
+export interface PreloginResponse {
+  kdf: Kdf;
+}
+
 export type RefreshTokenSink = (refreshToken: IssuedRefreshToken) => void;
 
 export interface OAuthExchangeInput {

@@ -8,6 +8,7 @@ import {
   ExchangeOAuthCodeUseCase,
   LoginUserUseCase,
   LogoutUserUseCase,
+  PreloginUseCase,
   RefreshSessionUseCase,
   RegisterUserUseCase,
 } from '../../../../../../application/auth/UseCases';
@@ -15,6 +16,8 @@ import {
   LoginInput,
   loginValidator,
   oauthExchangeValidator,
+  PreloginInput,
+  preloginValidator,
   RegisterUserInput,
   registerUserValidator,
 } from '../../../../../../application/auth/AuthValidator';
@@ -25,6 +28,7 @@ import {
   AccessTokenResponse,
   ErrorResponseBody,
   LoginResponse,
+  PreloginResponse,
   OAuthExchangeInput,
   presentUser,
   SessionResponse,
@@ -86,6 +90,28 @@ export class AuthController {
     const input = validate(registerUserValidator, user);
     const { user: created } = await new RegisterUserUseCase(this.userRepository).execute(input);
     return { user: toProfile(created) };
+  }
+
+  /**
+   * Returns the parameters needed to derive the authHash. Unknown emails receive deterministic fake
+   * parameters, so the response never reveals whether an account exists.
+   * @summary Get the key derivation parameters for an email
+   */
+  @Post('/prelogin')
+  @OperationId('prelogin')
+  @Example<PreloginResponse>({
+    kdf: { name: 'PBKDF2-SHA256', iterations: 600000, salt: 'AAECAwQFBgcICQoLDA0ODw==' },
+  })
+  @Response<ErrorResponseBody>(400, 'Invalid email', {
+    error: {
+      code: 'VALIDATION_ERROR',
+      message: 'The request is invalid.',
+      details: [{ path: 'email', message: '"email" must be a valid email' }],
+    },
+  })
+  async prelogin(@Body() body: PreloginInput): Promise<PreloginResponse> {
+    const { email } = validate(preloginValidator, body);
+    return { kdf: await new PreloginUseCase(this.userRepository).execute(email) };
   }
 
   /**
