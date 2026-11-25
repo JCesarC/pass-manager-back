@@ -8,9 +8,9 @@ and the server will only ever store ciphertext.
 > playground and is now being audited and rebuilt milestone by milestone.
 > See [docs/ROADMAP.md](docs/ROADMAP.md) for the plan and progress.
 >
-> ⚠️ Vault data is **not encrypted yet** (milestone M2). Authentication,
-> per-user authorization and brute-force protection are in place (M1), but
-> do not store real secrets until client-side encryption lands.
+> ⚠️ M2 (zero knowledge) is in progress: the master password no longer
+> reaches the server, but encrypted vault items are still being built. Do not
+> store real secrets yet. The design is in [docs/SECURITY-DESIGN.md](docs/SECURITY-DESIGN.md).
 
 The web client lives in a separate repository (`pass-manager`).
 
@@ -106,9 +106,15 @@ src/
 
 ## Security model (current)
 
+- **Zero-knowledge authentication:** the client derives an `authHash` from the
+  master password (PBKDF2-SHA256, 600k iterations, then HKDF) and wraps a random
+  user key locally. The server stores `bcrypt(authHash)`, the KDF parameters
+  and the wrapped key; it never sees the master password or any decryption
+  key. `POST /auth/prelogin` returns fake but stable parameters for unknown
+  emails, so accounts cannot be enumerated.
 - **Secure by default:** every `/api/v1` route requires
-  `Authorization: Bearer <access token>` except register, login, refresh,
-  logout and the Google sign-in flow.
+  `Authorization: Bearer <access token>` except prelogin, register, login,
+  refresh, logout and the Google sign-in flow.
 - **Sessions:** access tokens are JWTs (HS256, pinned issuer/audience) valid
   for 15 minutes. Refresh tokens are opaque random values stored only as
   SHA-256 hashes and sent in an `HttpOnly; Secure; SameSite` cookie scoped to
@@ -137,12 +143,14 @@ Swagger UI at `/api/docs` (use **Authorize** with an access token).
 
 | Endpoint | Description |
 |---|---|
-| `POST /auth/register` | Create an account |
-| `POST /auth/login` | Get an access token (refresh token set as cookie) |
+| `POST /auth/prelogin` | KDF parameters for an email |
+| `POST /auth/register` | Create an account with `authHash`, KDF parameters and the wrapped user key |
+| `POST /auth/login` | Sign in with `authHash`; returns an access token and the wrapped user key (refresh token set as cookie) |
 | `POST /auth/refresh` | Rotate the refresh cookie and get a new access token |
 | `POST /auth/logout` | Revoke the current session |
 | `GET /auth/oauth/google` → `POST /auth/oauth/exchange` | Google sign-in |
 | `GET /users/me` | Profile of the authenticated user |
+| `GET, PUT /users/me/keys` | KDF parameters and wrapped user key (unlock; one-time setup for Google accounts) |
 | `GET, POST /vaults` · `GET, PUT, DELETE /vaults/:id` | Vaults of the authenticated user |
 | `POST /fieldValues` | Add a field value to one of your vaults |
 | `GET, POST /notes` · `GET, PUT, DELETE /notes/:id` | Notes of the authenticated user |

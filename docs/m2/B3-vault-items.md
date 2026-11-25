@@ -161,17 +161,10 @@ throw new ConflictError('The item was modified in another session.');
 </details>
 
 <details>
-<summary>Hint: test helper for a fake EncString</summary>
+<summary>Hint: test helpers</summary>
 
-```ts
-import { randomBytes } from 'crypto';
-
-export const fakeEncString = (size = 64) => ({
-  v: 1,
-  alg: 'A256GCM',
-  iv: randomBytes(12).toString('base64'),
-  ct: randomBytes(size).toString('base64'),
-});
-```
+`__tests__/helpers/zeroKnowledge.ts` already has `fakeEncString(plaintextBytes)`, which returns a
+well-formed `EncString` with random content. `createAuthenticatedUser` (`__tests__/helpers/auth.ts`)
+registers a user and returns its `authHeader`.
 
 </details>

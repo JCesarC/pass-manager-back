@@ -78,8 +78,9 @@ Responses:
 
 ## Tests (`__tests__/integration/change-master-password.spec.ts`)
 
-Register users through the B2 test helper. It produces `authHash`, `kdf` and `protectedUserKey` the
-way a client would.
+Register users with `createAuthenticatedUser` (`__tests__/helpers/auth.ts`). It registers with
+`zeroKnowledgeCredentials()` from `__tests__/helpers/zeroKnowledge.ts`, which produces a well-formed
+`authHash`, `kdf` and `protectedUserKey`, and it returns the user's `authHash`.
 
 - **Success:**
   - Returns `200` and a new cookie.
