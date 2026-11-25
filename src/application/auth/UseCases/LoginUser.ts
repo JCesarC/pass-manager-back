@@ -1,12 +1,11 @@
-import { GetFilteredUserDataUseCase, GetUserByEmailUseCase } from '../../users/UseCases';
+import { GetFilteredUserDataUseCase } from '../../users/UseCases';
 import { AuthService } from '../services/AuthService';
 import { SessionService } from '../services/SessionService';
+import { LoginInput } from '../AuthValidator';
 
-import { IAuthCredentials } from '../../../domain/auth/interfaces';
 import { IRefreshTokenRepository } from '../../../domain/auth/repository/IRefreshTokenRepository';
 import { IUserRepository } from '../../../domain/users/repository/IUserRepository';
 
-import { USER_EXISTS_TYPES } from '../../../domain/shared/constants/AuthContants';
 import { InvalidCredentialsError } from '../../shared';
 import { env } from '../../../infrastructure/shared/config';
 import { logger } from '../../../infrastructure/shared/logger';
@@ -19,31 +18,21 @@ export class LoginUserUseCase {
     private readonly refreshTokenRepository: IRefreshTokenRepository,
   ) {}
 
-  async execute(authCredentials: IAuthCredentials) {
-    const getUserByEmailUseCase = new GetUserByEmailUseCase(this.userRepository);
-    const getFilteredUserDataUseCase = new GetFilteredUserDataUseCase(this.userRepository);
+  async execute({ email, authHash }: LoginInput) {
+    const user = await this.userRepository.getUserByEmail(email);
+    const isLocked = Boolean(user?.lockUntil && user.lockUntil.getTime() > Date.now());
 
-    const { email, password } = authCredentials;
+    const validAuthHash = await this.authService.verifyAuthHash(authHash, user?.authVerifier);
 
-    const userFound = await getUserByEmailUseCase.execute(email);
-    await this.authService.validateUserExistsByEmail(
-      userFound,
-      email,
-      USER_EXISTS_TYPES.EXIST_ON_LOGIN,
-    );
+    if (!user || !user.kdf || !user.protectedUserKey) throw new InvalidCredentialsError();
+    const userId = user._id.toString();
 
-    if (!userFound) throw new InvalidCredentialsError();
-    const userId = userFound._id.toString();
-
-    if (userFound.lockUntil && userFound.lockUntil.getTime() > Date.now()) {
+    if (isLocked) {
       logger.warn({ userId }, 'Sign-in attempt on a locked account');
       throw new InvalidCredentialsError();
     }
 
-    if (!userFound.password) throw new InvalidCredentialsError();
-
-    const validPassword = this.authService.comparePassword(password, userFound.password);
-    if (!validPassword) {
+    if (!validAuthHash) {
       await this.userRepository.registerFailedLogin(
         userId,
         env.LOGIN_MAX_FAILED_ATTEMPTS,
@@ -53,10 +42,12 @@ export class LoginUserUseCase {
     }
 
     await this.userRepository.resetFailedLogins(userId);
-    const userData = await getFilteredUserDataUseCase.execute(userId);
+    const profile = await new GetFilteredUserDataUseCase(this.userRepository).execute(userId);
 
     return {
-      user: userData,
+      user: profile,
+      kdf: user.kdf,
+      protectedUserKey: user.protectedUserKey,
       ...(await new SessionService(this.refreshTokenRepository).start(userId)),
     };
   }

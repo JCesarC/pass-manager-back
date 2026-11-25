@@ -134,8 +134,74 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"Kdf": {
+				"properties": {
+					"name": {
+						"type": "string",
+						"enum": [
+							"PBKDF2-SHA256"
+						],
+						"nullable": false
+					},
+					"iterations": {
+						"type": "number",
+						"format": "double"
+					},
+					"salt": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"name",
+					"iterations",
+					"salt"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"EncString": {
+				"properties": {
+					"v": {
+						"type": "number",
+						"enum": [
+							1
+						],
+						"nullable": false
+					},
+					"alg": {
+						"type": "string",
+						"enum": [
+							"A256GCM"
+						],
+						"nullable": false
+					},
+					"iv": {
+						"type": "string"
+					},
+					"ct": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"v",
+					"alg",
+					"iv",
+					"ct"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"RegisterUserInput": {
 				"properties": {
+					"authHash": {
+						"type": "string"
+					},
+					"kdf": {
+						"$ref": "#/components/schemas/Kdf"
+					},
+					"protectedUserKey": {
+						"$ref": "#/components/schemas/EncString"
+					},
 					"firstName": {
 						"type": "string"
 					},
@@ -145,18 +211,95 @@
 					"email": {
 						"type": "string"
 					},
-					"password": {
-						"type": "string"
-					},
 					"displayName": {
 						"type": "string"
 					}
 				},
 				"required": [
+					"authHash",
+					"kdf",
+					"protectedUserKey",
 					"firstName",
 					"lastName",
+					"email"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"LoginResponse": {
+				"properties": {
+					"accessToken": {
+						"type": "string"
+					},
+					"tokenType": {
+						"type": "string",
+						"enum": [
+							"Bearer"
+						],
+						"nullable": false
+					},
+					"expiresIn": {
+						"type": "number",
+						"format": "double"
+					},
+					"user": {
+						"$ref": "#/components/schemas/UserProfile"
+					},
+					"kdf": {
+						"$ref": "#/components/schemas/Kdf"
+					},
+					"protectedUserKey": {
+						"$ref": "#/components/schemas/EncString"
+					}
+				},
+				"required": [
+					"accessToken",
+					"tokenType",
+					"expiresIn",
+					"user",
+					"kdf",
+					"protectedUserKey"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"LoginInput": {
+				"properties": {
+					"email": {
+						"type": "string"
+					},
+					"authHash": {
+						"type": "string"
+					}
+				},
+				"required": [
 					"email",
-					"password"
+					"authHash"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"AccessTokenResponse": {
+				"properties": {
+					"accessToken": {
+						"type": "string"
+					},
+					"tokenType": {
+						"type": "string",
+						"enum": [
+							"Bearer"
+						],
+						"nullable": false
+					},
+					"expiresIn": {
+						"type": "number",
+						"format": "double"
+					}
+				},
+				"required": [
+					"accessToken",
+					"tokenType",
+					"expiresIn"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -186,47 +329,6 @@
 					"tokenType",
 					"expiresIn",
 					"user"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"IAuthCredentials": {
-				"properties": {
-					"email": {
-						"type": "string"
-					},
-					"password": {
-						"type": "string"
-					}
-				},
-				"required": [
-					"email",
-					"password"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"AccessTokenResponse": {
-				"properties": {
-					"accessToken": {
-						"type": "string"
-					},
-					"tokenType": {
-						"type": "string",
-						"enum": [
-							"Bearer"
-						],
-						"nullable": false
-					},
-					"expiresIn": {
-						"type": "number",
-						"format": "double"
-					}
-				},
-				"required": [
-					"accessToken",
-					"tokenType",
-					"expiresIn"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -693,8 +795,8 @@
 												"message": "The request is invalid.",
 												"details": [
 													{
-														"path": "password",
-														"message": "\"password\" length must be at least 8 characters long"
+														"path": "kdf.iterations",
+														"message": "\"kdf.iterations\" must be greater than or equal to 600000"
 													}
 												]
 											}
@@ -765,6 +867,7 @@
 						}
 					}
 				},
+				"description": "The client derives authHash and wraps its random user key before calling this endpoint; the\nmaster password is never sent. See SECURITY-DESIGN.md §7.",
 				"summary": "Create an account",
 				"tags": [
 					"Auth"
@@ -792,7 +895,7 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/SessionResponse"
+									"$ref": "#/components/schemas/LoginResponse"
 								},
 								"examples": {
 									"Example 1": {
@@ -808,6 +911,17 @@
 												"roles": [],
 												"active": false,
 												"verified": false
+											},
+											"kdf": {
+												"name": "PBKDF2-SHA256",
+												"iterations": 600000,
+												"salt": "AAECAwQFBgcICQoLDA0ODw=="
+											},
+											"protectedUserKey": {
+												"v": 1,
+												"alg": "A256GCM",
+												"iv": "oKGio6Slpqeoqaqr",
+												"ct": "DxjqXwPIh0vrRR8idll+yxz34hFBIibyVsE3t7BPcm3f0PunK+Hcy57eYfqUkeQ6"
 											}
 										}
 									}
@@ -827,7 +941,7 @@
 										"value": {
 											"error": {
 												"code": "INVALID_CREDENTIALS",
-												"message": "Invalid email or password."
+												"message": "Invalid email or master password."
 											}
 										}
 									}
@@ -876,7 +990,8 @@
 						}
 					}
 				},
-				"summary": "Sign in with email and password",
+				"description": "Returns the KDF parameters and the wrapped user key so the client can unlock the vault locally.",
+				"summary": "Sign in with email and authHash",
 				"tags": [
 					"Auth"
 				],
@@ -887,7 +1002,7 @@
 					"content": {
 						"application/json": {
 							"schema": {
-								"$ref": "#/components/schemas/IAuthCredentials"
+								"$ref": "#/components/schemas/LoginInput"
 							}
 						}
 					}

@@ -3,12 +3,13 @@ import request from 'supertest';
 import { createApp } from '../../src/presentation/rest/app';
 import { clearTestDb, connectTestDb, disconnectTestDb } from '../helpers/db';
 import { API, createAuthenticatedUser } from '../helpers/auth';
+import { randomAuthHash, zeroKnowledgeCredentials } from '../helpers/zeroKnowledge';
 
 const newUser = {
   firstName: 'Jane',
   lastName: 'Doe',
   email: 'jane@example.com',
-  password: 'correct horse battery staple',
+  ...zeroKnowledgeCredentials(),
 };
 
 describe('error handling', () => {
@@ -43,7 +44,7 @@ describe('error handling', () => {
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe('VALIDATION_ERROR');
     const paths = response.body.error.details.map((detail: { path: string }) => detail.path);
-    expect(paths).toEqual(expect.arrayContaining(['email', 'firstName', 'lastName', 'password']));
+    expect(paths).toEqual(expect.arrayContaining(['email', 'firstName', 'lastName', 'authHash', 'kdf', 'protectedUserKey']));
   });
 
   it('returns 409 when the email is already registered', async () => {
@@ -55,20 +56,20 @@ describe('error handling', () => {
     expect(response.body.error.code).toBe('CONFLICT');
   });
 
-  it('returns the same 401 for a wrong password and an unknown email', async () => {
+  it('returns the same 401 for a wrong authHash and an unknown email', async () => {
     await request(app).post(`${API}/auth/register`).send(newUser).expect(201);
 
-    const wrongPassword = await request(app)
+    const wrongAuthHash = await request(app)
       .post(`${API}/auth/login`)
-      .send({ email: newUser.email, password: 'wrong password' });
+      .send({ email: newUser.email, authHash: randomAuthHash() });
     const unknownEmail = await request(app)
       .post(`${API}/auth/login`)
-      .send({ email: 'nobody@example.com', password: 'whatever' });
+      .send({ email: 'nobody@example.com', authHash: randomAuthHash() });
 
-    expect(wrongPassword.status).toBe(401);
+    expect(wrongAuthHash.status).toBe(401);
     expect(unknownEmail.status).toBe(401);
-    expect(wrongPassword.body).toEqual(unknownEmail.body);
-    expect(wrongPassword.body.error.code).toBe('INVALID_CREDENTIALS');
+    expect(wrongAuthHash.body).toEqual(unknownEmail.body);
+    expect(wrongAuthHash.body.error.code).toBe('INVALID_CREDENTIALS');
   });
 
   it('logs in with 200', async () => {
@@ -76,11 +77,11 @@ describe('error handling', () => {
 
     const response = await request(app)
       .post(`${API}/auth/login`)
-      .send({ email: newUser.email, password: newUser.password });
+      .send({ email: newUser.email, authHash: newUser.authHash });
 
     expect(response.status).toBe(200);
     expect(response.body.user.email).toBe(newUser.email);
-    expect(response.body.user.password).toBeUndefined();
+    expect(response.body.user.authVerifier).toBeUndefined();
   });
 
   it('never leaks internal error details', async () => {

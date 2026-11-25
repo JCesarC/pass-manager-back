@@ -1,51 +1,31 @@
-import {
-  CreateUserUseCase,
-  GetFilteredUserDataUseCase,
-  GetUserByEmailUseCase,
-} from '../../users/UseCases';
-
+import { GetFilteredUserDataUseCase } from '../../users/UseCases';
 import { AuthService } from '../services/AuthService';
+import { RegisterUserInput } from '../AuthValidator';
 
-import { IUserModel } from '../../../domain/users/interfaces';
 import { IUserRepository } from '../../../domain/users/repository/IUserRepository';
-
 import { USER_EXISTS_TYPES } from '../../../domain/shared/constants/AuthContants';
 
 export class RegisterUserUseCase {
-  private authService;
-  private userRepository;
+  private readonly authService = new AuthService();
 
-  constructor(userRepository: IUserRepository) {
-    this.authService = new AuthService();
-    this.userRepository = userRepository;
-  }
+  constructor(private readonly userRepository: IUserRepository) {}
 
-  async execute(newUserData: IUserModel & { password: string }) {
-    const createUserUseCase = new CreateUserUseCase(this.userRepository);
-    const getUserByEmailUseCase = new GetUserByEmailUseCase(this.userRepository);
-    const getFilteredUserDataUseCase = new GetFilteredUserDataUseCase(this.userRepository);
+  async execute(input: RegisterUserInput) {
+    const { authHash, kdf, protectedUserKey, ...profile } = input;
 
-    const { password: passwordString, email } = newUserData;
+    const userFound = await this.userRepository.getUserByEmail(profile.email);
+    this.authService.validateUserExistsByEmail(userFound, profile.email, USER_EXISTS_TYPES.NOT_EXISTS);
 
-    const userFound = await getUserByEmailUseCase.execute(email);
-    await this.authService.validateUserExistsByEmail(
-      userFound,
-      email,
-      USER_EXISTS_TYPES.NOT_EXISTS,
-    );
+    const created = await this.userRepository.create({
+      ...profile,
+      displayName: profile.displayName || profile.firstName,
+      active: false,
+      authVerifier: await this.authService.hashAuthHash(authHash),
+      kdf,
+      protectedUserKey,
+    });
 
-    const hashedPassword = this.authService.hashPassword(passwordString);
-
-    const user = {
-      ...newUserData,
-      password: hashedPassword,
-    };
-
-    const response = await createUserUseCase.execute(user);
-    const userData = await getFilteredUserDataUseCase.execute(response._id);
-
-    return {
-      user: userData,
-    };
+    const user = await new GetFilteredUserDataUseCase(this.userRepository).execute(created._id.toString());
+    return { user };
   }
 }

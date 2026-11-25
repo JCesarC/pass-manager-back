@@ -12,7 +12,7 @@ describe('cross-site request protection on cookie endpoints', () => {
     request(app)
       .post(`${API}/auth/login`)
       .set(headers)
-      .send({ email: user.email, password: user.password });
+      .send({ email: user.email, authHash: user.authHash });
 
   beforeAll(connectTestDb);
   beforeEach(async () => {

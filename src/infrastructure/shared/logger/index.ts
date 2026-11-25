@@ -6,7 +6,19 @@ export const REDACTED_PATHS = [
   'req.headers.authorization',
   'req.headers.cookie',
   'res.headers["set-cookie"]',
-  ...['password', 'token', 'accessToken', 'refreshToken', 'code', 'secret'].flatMap((key) => [
+  ...[
+    'password',
+    'token',
+    'accessToken',
+    'refreshToken',
+    'code',
+    'secret',
+    'authHash',
+    'currentAuthHash',
+    'newAuthHash',
+    'authVerifier',
+    'protectedUserKey',
+  ].flatMap((key) => [
     key,
     `*.${key}`,
     `*.*.${key}`,

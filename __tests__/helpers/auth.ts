@@ -1,6 +1,8 @@
 import { Express } from 'express';
 import request from 'supertest';
 
+import { zeroKnowledgeCredentials } from './zeroKnowledge';
+
 export const API = '/api/v1';
 
 let sequence = 0;
@@ -8,7 +10,7 @@ let sequence = 0;
 export interface TestUser {
   id: string;
   email: string;
-  password: string;
+  authHash: string;
   accessToken: string;
   authHeader: string;
   refreshCookie: string;
@@ -23,19 +25,22 @@ export const getRefreshCookie = (setCookie: string[] | string | undefined): stri
 export const createAuthenticatedUser = async (app: Express, name = 'user'): Promise<TestUser> => {
   sequence += 1;
   const email = `${name}.${sequence}@example.com`;
-  const password = 'correct horse battery staple';
+  const credentials = zeroKnowledgeCredentials();
 
   await request(app)
     .post(`${API}/auth/register`)
-    .send({ firstName: name, lastName: 'Test', email, password })
+    .send({ firstName: name, lastName: 'Test', email, ...credentials })
     .expect(201);
 
-  const login = await request(app).post(`${API}/auth/login`).send({ email, password }).expect(200);
+  const login = await request(app)
+    .post(`${API}/auth/login`)
+    .send({ email, authHash: credentials.authHash })
+    .expect(200);
 
   return {
     id: login.body.user._id,
     email,
-    password,
+    authHash: credentials.authHash,
     accessToken: login.body.accessToken,
     authHeader: `Bearer ${login.body.accessToken}`,
     refreshCookie: getRefreshCookie(login.headers['set-cookie']),

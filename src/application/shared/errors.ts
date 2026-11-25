@@ -33,7 +33,7 @@ export class ValidationError extends AppError {
 
 export class InvalidCredentialsError extends AppError {
   constructor() {
-    super('INVALID_CREDENTIALS', 'Invalid email or password.');
+    super('INVALID_CREDENTIALS', 'Invalid email or master password.');
   }
 }
 

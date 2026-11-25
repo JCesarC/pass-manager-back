@@ -18,8 +18,31 @@ const userSchema: Schema = new Schema<IUserModel>(
       type: String,
       required: true
     },
-    password: {
+    authVerifier: {
       type: String,
+      required: false
+    },
+    kdf: {
+      type: new Schema(
+        {
+          name: { type: String, required: true },
+          iterations: { type: Number, required: true },
+          salt: { type: String, required: true },
+        },
+        { _id: false },
+      ),
+      required: false
+    },
+    protectedUserKey: {
+      type: new Schema(
+        {
+          v: { type: Number, required: true },
+          alg: { type: String, required: true },
+          iv: { type: String, required: true },
+          ct: { type: String, required: true },
+        },
+        { _id: false },
+      ),
       required: false
     },
     roles: {

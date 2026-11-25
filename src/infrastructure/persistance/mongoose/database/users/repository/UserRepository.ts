@@ -6,7 +6,14 @@ import { IUserResponseModel, IUserModel } from '../../../../../../domain/users/i
 import { IUserRepository } from '../../../../../../domain/users/repository/IUserRepository';
 import { injectable } from 'inversify';
 
-const PRIVATE_FIELDS = { __v: 0, password: 0, failedLoginAttempts: 0, lockUntil: 0 };
+const PRIVATE_FIELDS = {
+  __v: 0,
+  authVerifier: 0,
+  kdf: 0,
+  protectedUserKey: 0,
+  failedLoginAttempts: 0,
+  lockUntil: 0,
+};
 
 @injectable()
 export class UserRepository implements IUserRepository{

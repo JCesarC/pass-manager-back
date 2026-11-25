@@ -23,7 +23,7 @@ describe('session (access + refresh tokens)', () => {
     it('returns a 15-minute Bearer access token', async () => {
       const response = await request(app)
         .post(`${API}/auth/login`)
-        .send({ email: user.email, password: user.password })
+        .send({ email: user.email, authHash: user.authHash })
         .expect(200);
 
       const payload = jwt.decode(response.body.accessToken) as JwtPayload;
@@ -35,7 +35,7 @@ describe('session (access + refresh tokens)', () => {
     it('sets the refresh token only as a hardened, path-scoped cookie', async () => {
       const response = await request(app)
         .post(`${API}/auth/login`)
-        .send({ email: user.email, password: user.password })
+        .send({ email: user.email, authHash: user.authHash })
         .expect(200);
 
       const setCookie = ([] as string[]).concat(response.headers['set-cookie'] ?? []).join(';');
@@ -121,7 +121,7 @@ describe('session (access + refresh tokens)', () => {
     it('does not affect other sessions of the same user', async () => {
       const otherDevice = await request(app)
         .post(`${API}/auth/login`)
-        .send({ email: user.email, password: user.password })
+        .send({ email: user.email, authHash: user.authHash })
         .expect(200);
 
       await request(app).post(`${API}/auth/logout`).set('Cookie', user.refreshCookie).expect(204);

@@ -5,7 +5,9 @@ import { ConflictError, InvalidCredentialsError, NotFoundError } from '../../sha
 
 import { IUserResponseModel } from '../../../domain/users/interfaces';
 
-const SALTS = 10;
+const BCRYPT_COST = 12;
+const DUMMY_VERIFIER = bcrypt.hashSync('pass-manager-dummy-auth-hash', BCRYPT_COST);
+
 export class AuthService {
 
   validateUserExistsByEmail(
@@ -29,13 +31,12 @@ export class AuthService {
     }
   }
 
-  hashPassword(password: string): string {
-    const hashedPassword = bcrypt.hashSync(password, SALTS);
-    return hashedPassword;
+  hashAuthHash(authHash: string): Promise<string> {
+    return bcrypt.hash(authHash, BCRYPT_COST);
   }
 
-  comparePassword(password: string, hashedPassword: string): boolean {
-    const isValidPassword = bcrypt.compareSync(password, hashedPassword);
-    return isValidPassword;
+  async verifyAuthHash(authHash: string, authVerifier: string | undefined): Promise<boolean> {
+    const matches = await bcrypt.compare(authHash, authVerifier ?? DUMMY_VERIFIER);
+    return Boolean(authVerifier) && matches;
   }
 }
