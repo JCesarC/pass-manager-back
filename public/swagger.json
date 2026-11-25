@@ -14,6 +14,7 @@
 					"UNAUTHORIZED",
 					"FORBIDDEN",
 					"NOT_FOUND",
+					"KEYS_NOT_SET",
 					"CONFLICT",
 					"RATE_LIMITED",
 					"PAYLOAD_TOO_LARGE",
@@ -598,6 +599,38 @@
 						"type": "array"
 					}
 				},
+				"type": "object",
+				"additionalProperties": false
+			},
+			"UserKeys": {
+				"properties": {
+					"kdf": {
+						"$ref": "#/components/schemas/Kdf"
+					},
+					"protectedUserKey": {
+						"$ref": "#/components/schemas/EncString"
+					}
+				},
+				"required": [
+					"kdf",
+					"protectedUserKey"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"UserKeysInput": {
+				"properties": {
+					"kdf": {
+						"$ref": "#/components/schemas/Kdf"
+					},
+					"protectedUserKey": {
+						"$ref": "#/components/schemas/EncString"
+					}
+				},
+				"required": [
+					"kdf",
+					"protectedUserKey"
+				],
 				"type": "object",
 				"additionalProperties": false
 			},
@@ -2127,6 +2160,193 @@
 					}
 				],
 				"parameters": []
+			}
+		},
+		"/api/v1/users/me/keys": {
+			"get": {
+				"operationId": "getMyKeys",
+				"responses": {
+					"200": {
+						"description": "Ok",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/UserKeys"
+								},
+								"examples": {
+									"Example 1": {
+										"value": {
+											"kdf": {
+												"name": "PBKDF2-SHA256",
+												"iterations": 600000,
+												"salt": "AAECAwQFBgcICQoLDA0ODw=="
+											},
+											"protectedUserKey": {
+												"v": 1,
+												"alg": "A256GCM",
+												"iv": "oKGio6Slpqeoqaqr",
+												"ct": "DxjqXwPIh0vrRR8idll+yxz34hFBIibyVsE3t7BPcm3f0PunK+Hcy57eYfqUkeQ6"
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing, invalid or expired access token",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponseBody"
+								},
+								"examples": {
+									"Example 1": {
+										"value": {
+											"error": {
+												"code": "UNAUTHORIZED",
+												"message": "Authentication is required."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The account has no keys yet (first Google sign-in)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponseBody"
+								},
+								"examples": {
+									"Example 1": {
+										"value": {
+											"error": {
+												"code": "KEYS_NOT_SET",
+												"message": "This account has no encryption keys yet. Set a master password first."
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				},
+				"description": "Used to unlock the vault after a reload or an auto-lock: the client derives the wrap key from the\nmaster password and decrypts protectedUserKey locally.",
+				"summary": "Get the authenticated user's KDF parameters and wrapped user key",
+				"tags": [
+					"Users"
+				],
+				"security": [
+					{
+						"bearer": []
+					}
+				],
+				"parameters": []
+			},
+			"put": {
+				"operationId": "setMyKeys",
+				"responses": {
+					"200": {
+						"description": "Ok",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/UserKeys"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Invalid KDF parameters or wrapped key",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponseBody"
+								},
+								"examples": {
+									"Example 1": {
+										"value": {
+											"error": {
+												"code": "VALIDATION_ERROR",
+												"message": "The request is invalid.",
+												"details": [
+													{
+														"path": "kdf.iterations",
+														"message": "\"kdf.iterations\" must be greater than or equal to 600000"
+													}
+												]
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing, invalid or expired access token",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponseBody"
+								},
+								"examples": {
+									"Example 1": {
+										"value": {
+											"error": {
+												"code": "UNAUTHORIZED",
+												"message": "Authentication is required."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The account already has keys",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponseBody"
+								},
+								"examples": {
+									"Example 1": {
+										"value": {
+											"error": {
+												"code": "CONFLICT",
+												"message": "Encryption keys are already set for this account."
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				},
+				"description": "Sets the keys of an account created through Google sign-in. Allowed only once, so a stolen session\ncannot replace them.",
+				"summary": "Set the authenticated user's KDF parameters and wrapped user key",
+				"tags": [
+					"Users"
+				],
+				"security": [
+					{
+						"bearer": []
+					}
+				],
+				"parameters": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/UserKeysInput"
+							}
+						}
+					}
+				}
 			}
 		},
 		"/api/v1/vaults": {

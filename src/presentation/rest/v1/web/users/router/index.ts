@@ -11,4 +11,14 @@ userRouter.get('/me', asyncHandler(async (req, res) => {
   res.status(200).json(response);
 }));
 
+userRouter.get('/me/keys', asyncHandler(async (req, res) => {
+  const response = await new UserController().getMyKeys(getAuthUserId(req));
+  res.status(200).json(response);
+}));
+
+userRouter.put('/me/keys', asyncHandler(async (req, res) => {
+  const response = await new UserController().setMyKeys(req.body, getAuthUserId(req));
+  res.status(200).json(response);
+}));
+
 export default userRouter;

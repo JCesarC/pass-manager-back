@@ -1,4 +1,4 @@
-import { IUserModel, IUserResponseModel } from '../interfaces';
+import { IUserModel, IUserResponseModel, UserKeys } from '../interfaces';
 
 export interface IUserRepository {
   getAll(): Promise<IUserResponseModel[] | null>;
@@ -12,4 +12,6 @@ export interface IUserRepository {
   getFilteredUserData(_id: string): Promise<IUserResponseModel | null>
   registerFailedLogin(_id: string, maxAttempts: number, lockMinutes: number): Promise<void>;
   resetFailedLogins(_id: string): Promise<void>;
+  getKeys(_id: string): Promise<UserKeys | null>;
+  setKeysIfMissing(_id: string, keys: UserKeys): Promise<boolean>;
 };

@@ -4,6 +4,7 @@ export type ErrorCode =
   | 'UNAUTHORIZED'
   | 'FORBIDDEN'
   | 'NOT_FOUND'
+  | 'KEYS_NOT_SET'
   | 'CONFLICT'
   | 'RATE_LIMITED'
   | 'PAYLOAD_TOO_LARGE'
@@ -52,6 +53,12 @@ export class ForbiddenError extends AppError {
 export class NotFoundError extends AppError {
   constructor(resource = 'Resource') {
     super('NOT_FOUND', `${resource} not found.`);
+  }
+}
+
+export class KeysNotSetError extends AppError {
+  constructor() {
+    super('KEYS_NOT_SET', 'This account has no encryption keys yet. Set a master password first.');
   }
 }
 
