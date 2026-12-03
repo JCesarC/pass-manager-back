@@ -31,7 +31,7 @@ describe('HTTP hardening', () => {
   it('rejects JSON bodies larger than the limit with 413', async () => {
     const response = await request(app)
       .post('/api/v1/auth/login')
-      .send({ email: 'jane@example.com', password: 'x'.repeat(200 * 1024) });
+      .send({ email: 'jane@example.com', authHash: 'x'.repeat(200 * 1024) });
 
     expect(response.status).toBe(413);
     expect(response.body.error.code).toBe('PAYLOAD_TOO_LARGE');

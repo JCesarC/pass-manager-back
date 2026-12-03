@@ -93,7 +93,7 @@ Design: [SECURITY-DESIGN.md](SECURITY-DESIGN.md) · Decision: [ADR-001](adr/001-
 
 - [x] **ZK-01** `[BOTH]` Write `docs/SECURITY-DESIGN.md`: threat model, key derivation, ciphertext format and what the server can see (ADR-001).
 - [ ] **ZK-02** `[FRONT]` Key derivation: master password + salt → PBKDF2-SHA256 (600k iterations) → HKDF into `authHash` (sent to the server) and `wrapKey` (never leaves the browser), which unwraps the random `userKey`.
-- [ ] **ZK-03** `[BACK]` The server stores `bcrypt(authHash)`, the KDF parameters and the wrapped `userKey`; prelogin, registration, login and `/users/me/keys` adapted. *(M2-B2)*
+- [x] **ZK-03** `[BACK]` The server stores `bcrypt(authHash)`, the KDF parameters and the wrapped `userKey`; prelogin, registration, login and `/users/me/keys` adapted. *(M2-B2)*
 - [ ] **ZK-04** `[FRONT]` Per-item AES-256-GCM encryption (WebCrypto), random IV per item, schema version inside the payload.
 - [ ] **ZK-05** `[BACK]` `VaultItem { id, owner, type, data: EncString, revision, createdAt, updatedAt }` with client-generated ids and optimistic concurrency; the backend never knows the content. *(M2-B3)*
 - [ ] **ZK-06** `[BOTH]` Item types: login, secure note, card. They replace vaults, fields, field values and notes, which are removed. *(M2-B3, M2-B4)*

@@ -4,6 +4,7 @@ import { createApp } from '../../src/presentation/rest/app';
 import UserModel from '../../src/infrastructure/persistance/mongoose/database/users/models/UserSchema';
 import { clearTestDb, connectTestDb, disconnectTestDb } from '../helpers/db';
 import { API, createAuthenticatedUser, TestUser } from '../helpers/auth';
+import { randomAuthHash } from '../helpers/zeroKnowledge';
 
 describe('brute-force protection', () => {
   beforeAll(connectTestDb);
@@ -14,7 +15,7 @@ describe('brute-force protection', () => {
     it('limits authentication requests per IP and reports when to retry', async () => {
       const app = createApp({ rateLimits: { auth: { windowMinutes: 15, max: 3 } } });
       const attempt = () =>
-        request(app).post(`${API}/auth/login`).send({ email: 'jane@example.com', password: 'guess' });
+        request(app).post(`${API}/auth/login`).send({ email: 'jane@example.com', authHash: randomAuthHash() });
 
       for (let i = 0; i < 3; i += 1) {
         expect((await attempt()).status).toBe(401);
@@ -41,59 +42,60 @@ describe('brute-force protection', () => {
     const app = createApp();
     let user: TestUser;
 
-    const login = (password: string) =>
-      request(app).post(`${API}/auth/login`).send({ email: user.email, password });
+    const login = (authHash: string) =>
+      request(app).post(`${API}/auth/login`).send({ email: user.email, authHash });
+    const wrongAuthHash = randomAuthHash();
 
     beforeEach(async () => {
       user = await createAuthenticatedUser(app);
     });
 
-    it('locks the account after 5 consecutive failures, even for the right password', async () => {
+    it('locks the account after 5 consecutive failures, even for the right authHash', async () => {
       for (let i = 0; i < 5; i += 1) {
-        await login('wrong password').expect(401);
+        await login(wrongAuthHash).expect(401);
       }
 
-      const withRightPassword = await login(user.password);
+      const withRightAuthHash = await login(user.authHash);
       const stored = await UserModel.findById(user.id);
 
-      expect(withRightPassword.status).toBe(401);
+      expect(withRightAuthHash.status).toBe(401);
       expect(stored?.lockUntil?.getTime()).toBeGreaterThan(Date.now());
     });
 
     it('answers a locked account exactly like wrong credentials (no enumeration)', async () => {
       for (let i = 0; i < 5; i += 1) {
-        await login('wrong password').expect(401);
+        await login(wrongAuthHash).expect(401);
       }
 
-      const locked = await login(user.password);
+      const locked = await login(user.authHash);
       const unknown = await request(app)
         .post(`${API}/auth/login`)
-        .send({ email: 'nobody@example.com', password: 'whatever' });
+        .send({ email: 'nobody@example.com', authHash: randomAuthHash() });
 
       expect(locked.body).toEqual(unknown.body);
     });
 
     it('unlocks after the lockout period', async () => {
       for (let i = 0; i < 5; i += 1) {
-        await login('wrong password').expect(401);
+        await login(wrongAuthHash).expect(401);
       }
       await UserModel.updateOne({ _id: user.id }, { $set: { lockUntil: new Date(Date.now() - 1000) } });
 
-      await login(user.password).expect(200);
+      await login(user.authHash).expect(200);
     });
 
     it('resets the counter after a successful sign-in', async () => {
       for (let i = 0; i < 4; i += 1) {
-        await login('wrong password').expect(401);
+        await login(wrongAuthHash).expect(401);
       }
-      await login(user.password).expect(200);
-      await login('wrong password').expect(401);
+      await login(user.authHash).expect(200);
+      await login(wrongAuthHash).expect(401);
 
-      await login(user.password).expect(200);
+      await login(user.authHash).expect(200);
     });
 
     it('never exposes the lockout fields', async () => {
-      await login('wrong password').expect(401);
+      await login(wrongAuthHash).expect(401);
 
       const response = await request(app).get(`${API}/users/me`).set('Authorization', user.authHeader);
 

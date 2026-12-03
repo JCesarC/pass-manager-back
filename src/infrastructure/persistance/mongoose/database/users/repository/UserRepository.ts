@@ -2,11 +2,18 @@ import mongoose from 'mongoose';
 
 import UserModel from '../models/UserSchema';
 
-import { IUserResponseModel, IUserModel } from '../../../../../../domain/users/interfaces';
+import { IUserResponseModel, IUserModel, UserKeys } from '../../../../../../domain/users/interfaces';
 import { IUserRepository } from '../../../../../../domain/users/repository/IUserRepository';
 import { injectable } from 'inversify';
 
-const PRIVATE_FIELDS = { __v: 0, password: 0, failedLoginAttempts: 0, lockUntil: 0 };
+const PRIVATE_FIELDS = {
+  __v: 0,
+  authVerifier: 0,
+  kdf: 0,
+  protectedUserKey: 0,
+  failedLoginAttempts: 0,
+  lockUntil: 0,
+};
 
 @injectable()
 export class UserRepository implements IUserRepository{
@@ -59,6 +66,21 @@ export class UserRepository implements IUserRepository{
         { $set: { failedLoginAttempts: 0, lockUntil: new Date(Date.now() + lockMinutes * 60_000) } },
       );
     }
+  }
+
+  async getKeys(_id: string): Promise<UserKeys | null> {
+    const user = await UserModel.findById(_id, { kdf: 1, protectedUserKey: 1 }).lean();
+    return user?.kdf && user.protectedUserKey
+      ? { kdf: user.kdf, protectedUserKey: user.protectedUserKey }
+      : null;
+  }
+
+  async setKeysIfMissing(_id: string, keys: UserKeys): Promise<boolean> {
+    const result = await UserModel.updateOne(
+      { _id, protectedUserKey: { $exists: false } },
+      { $set: keys },
+    );
+    return result.modifiedCount === 1;
   }
 
   async resetFailedLogins(_id: string): Promise<void> {

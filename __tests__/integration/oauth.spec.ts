@@ -35,7 +35,8 @@ describe('Google sign-in', () => {
       const user = await UserModel.findById(userId);
 
       expect(user).toMatchObject({ email: 'jane@gmail.com', provider: 'google', verified: true });
-      expect(user?.password).toBeUndefined();
+      expect(user?.authVerifier).toBeUndefined();
+      expect(user?.protectedUserKey).toBeUndefined();
     });
 
     it('signs into the existing account with the same email', async () => {

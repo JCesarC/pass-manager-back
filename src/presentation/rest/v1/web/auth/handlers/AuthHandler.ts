@@ -28,6 +28,11 @@ export class AuthHandler {
     res.status(201).json(response);
   });
 
+  public preloginHandler = asyncHandler(async (req, res) => {
+    const response = await buildController().prelogin(req.body);
+    res.status(200).json(response);
+  });
+
   public loginHandler = asyncHandler(async (req, res) => {
     const session = await buildController().loginUser(req.body, cookieSink(res));
     res.status(200).json(session);

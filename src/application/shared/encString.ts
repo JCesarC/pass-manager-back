@@ -1,11 +1,8 @@
 import Joi from 'joi';
 
-export interface EncString {
-  v: 1;
-  alg: 'A256GCM';
-  iv: string;
-  ct: string;
-}
+import { EncString } from '../../domain/shared/types';
+
+export type { EncString };
 
 export const ENC_STRING = Object.freeze({
   VERSION: 1,

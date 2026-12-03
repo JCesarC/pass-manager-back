@@ -1,6 +1,5 @@
 import { Body, Example, Inject, OperationId, Post, Response, Route, SuccessResponse, Tags } from 'tsoa';
 
-import { IAuthCredentials } from '../../../../../../domain/auth/interfaces';
 import { IUserRepository } from '../../../../../../domain/users/repository/IUserRepository';
 import { IRefreshTokenRepository } from '../../../../../../domain/auth/repository/IRefreshTokenRepository';
 import { IOAuthCodeRepository } from '../../../../../../domain/auth/repository/IOAuthCodeRepository';
@@ -9,12 +8,16 @@ import {
   ExchangeOAuthCodeUseCase,
   LoginUserUseCase,
   LogoutUserUseCase,
+  PreloginUseCase,
   RefreshSessionUseCase,
   RegisterUserUseCase,
 } from '../../../../../../application/auth/UseCases';
 import {
+  LoginInput,
   loginValidator,
   oauthExchangeValidator,
+  PreloginInput,
+  preloginValidator,
   RegisterUserInput,
   registerUserValidator,
 } from '../../../../../../application/auth/AuthValidator';
@@ -24,6 +27,8 @@ import { IUserResponseModel } from '../../../../../../domain/users/interfaces';
 import {
   AccessTokenResponse,
   ErrorResponseBody,
+  LoginResponse,
+  PreloginResponse,
   OAuthExchangeInput,
   presentUser,
   SessionResponse,
@@ -52,6 +57,8 @@ export class AuthController {
   ) {}
 
   /**
+   * The client derives authHash and wraps its random user key before calling this endpoint; the
+   * master password is never sent. See SECURITY-DESIGN.md §7.
    * @summary Create an account
    */
   @Post('/register')
@@ -73,29 +80,48 @@ export class AuthController {
     error: {
       code: 'VALIDATION_ERROR',
       message: 'The request is invalid.',
-      details: [{ path: 'password', message: '"password" length must be at least 8 characters long' }],
+      details: [{ path: 'kdf.iterations', message: '"kdf.iterations" must be greater than or equal to 600000' }],
     },
   })
   @Response<ErrorResponseBody>(409, 'Email already registered', {
     error: { code: 'CONFLICT', message: 'This email is already registered.' },
   })
   async registerUser(@Body() user: RegisterUserInput): Promise<UserResponse> {
-    const newUser = validate(registerUserValidator, user);
-    const { user: created } = await new RegisterUserUseCase(this.userRepository).execute({
-      ...newUser,
-      displayName: newUser.displayName || newUser.firstName,
-      active: false,
-    });
+    const input = validate(registerUserValidator, user);
+    const { user: created } = await new RegisterUserUseCase(this.userRepository).execute(input);
     return { user: toProfile(created) };
   }
 
   /**
-   * @summary Sign in with email and password
+   * Returns the parameters needed to derive the authHash. Unknown emails receive deterministic fake
+   * parameters, so the response never reveals whether an account exists.
+   * @summary Get the key derivation parameters for an email
+   */
+  @Post('/prelogin')
+  @OperationId('prelogin')
+  @Example<PreloginResponse>({
+    kdf: { name: 'PBKDF2-SHA256', iterations: 600000, salt: 'AAECAwQFBgcICQoLDA0ODw==' },
+  })
+  @Response<ErrorResponseBody>(400, 'Invalid email', {
+    error: {
+      code: 'VALIDATION_ERROR',
+      message: 'The request is invalid.',
+      details: [{ path: 'email', message: '"email" must be a valid email' }],
+    },
+  })
+  async prelogin(@Body() body: PreloginInput): Promise<PreloginResponse> {
+    const { email } = validate(preloginValidator, body);
+    return { kdf: await new PreloginUseCase(this.userRepository).execute(email) };
+  }
+
+  /**
+   * Returns the KDF parameters and the wrapped user key so the client can unlock the vault locally.
+   * @summary Sign in with email and authHash
    */
   @Post('/login')
   @OperationId('login')
   @SuccessResponse(200, 'Signed in. The refresh token is set as an HttpOnly cookie scoped to /api/v1/auth')
-  @Example<SessionResponse>({
+  @Example<LoginResponse>({
     accessToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
     tokenType: 'Bearer',
     expiresIn: 900,
@@ -108,19 +134,26 @@ export class AuthController {
       active: false,
       verified: false,
     },
+    kdf: { name: 'PBKDF2-SHA256', iterations: 600000, salt: 'AAECAwQFBgcICQoLDA0ODw==' },
+    protectedUserKey: {
+      v: 1,
+      alg: 'A256GCM',
+      iv: 'oKGio6Slpqeoqaqr',
+      ct: 'DxjqXwPIh0vrRR8idll+yxz34hFBIibyVsE3t7BPcm3f0PunK+Hcy57eYfqUkeQ6',
+    },
   })
   @Response<ErrorResponseBody>(401, 'Wrong credentials or temporarily locked account', {
-    error: { code: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' },
+    error: { code: 'INVALID_CREDENTIALS', message: 'Invalid email or master password.' },
   })
   async loginUser(
-    @Body() authCredentials: IAuthCredentials,
+    @Body() credentials: LoginInput,
     @Inject() sendRefreshToken: RefreshTokenSink,
-  ): Promise<SessionResponse> {
-    const credentials = validate(loginValidator, authCredentials);
+  ): Promise<LoginResponse> {
+    const input = validate(loginValidator, credentials);
     const { user, refreshToken, ...session } = await new LoginUserUseCase(
       this.userRepository,
       this.refreshTokenRepository,
-    ).execute(credentials);
+    ).execute(input);
     sendRefreshToken(refreshToken);
     return { ...session, user: toProfile(user) };
   }

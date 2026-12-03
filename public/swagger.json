@@ -14,6 +14,7 @@
 					"UNAUTHORIZED",
 					"FORBIDDEN",
 					"NOT_FOUND",
+					"KEYS_NOT_SET",
 					"CONFLICT",
 					"RATE_LIMITED",
 					"PAYLOAD_TOO_LARGE",
@@ -134,8 +135,74 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"Kdf": {
+				"properties": {
+					"name": {
+						"type": "string",
+						"enum": [
+							"PBKDF2-SHA256"
+						],
+						"nullable": false
+					},
+					"iterations": {
+						"type": "number",
+						"format": "double"
+					},
+					"salt": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"name",
+					"iterations",
+					"salt"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"EncString": {
+				"properties": {
+					"v": {
+						"type": "number",
+						"enum": [
+							1
+						],
+						"nullable": false
+					},
+					"alg": {
+						"type": "string",
+						"enum": [
+							"A256GCM"
+						],
+						"nullable": false
+					},
+					"iv": {
+						"type": "string"
+					},
+					"ct": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"v",
+					"alg",
+					"iv",
+					"ct"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"RegisterUserInput": {
 				"properties": {
+					"authHash": {
+						"type": "string"
+					},
+					"kdf": {
+						"$ref": "#/components/schemas/Kdf"
+					},
+					"protectedUserKey": {
+						"$ref": "#/components/schemas/EncString"
+					},
 					"firstName": {
 						"type": "string"
 					},
@@ -145,18 +212,119 @@
 					"email": {
 						"type": "string"
 					},
-					"password": {
-						"type": "string"
-					},
 					"displayName": {
 						"type": "string"
 					}
 				},
 				"required": [
+					"authHash",
+					"kdf",
+					"protectedUserKey",
 					"firstName",
 					"lastName",
+					"email"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"PreloginResponse": {
+				"properties": {
+					"kdf": {
+						"$ref": "#/components/schemas/Kdf"
+					}
+				},
+				"required": [
+					"kdf"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"PreloginInput": {
+				"properties": {
+					"email": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"email"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"LoginResponse": {
+				"properties": {
+					"accessToken": {
+						"type": "string"
+					},
+					"tokenType": {
+						"type": "string",
+						"enum": [
+							"Bearer"
+						],
+						"nullable": false
+					},
+					"expiresIn": {
+						"type": "number",
+						"format": "double"
+					},
+					"user": {
+						"$ref": "#/components/schemas/UserProfile"
+					},
+					"kdf": {
+						"$ref": "#/components/schemas/Kdf"
+					},
+					"protectedUserKey": {
+						"$ref": "#/components/schemas/EncString"
+					}
+				},
+				"required": [
+					"accessToken",
+					"tokenType",
+					"expiresIn",
+					"user",
+					"kdf",
+					"protectedUserKey"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"LoginInput": {
+				"properties": {
+					"email": {
+						"type": "string"
+					},
+					"authHash": {
+						"type": "string"
+					}
+				},
+				"required": [
 					"email",
-					"password"
+					"authHash"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"AccessTokenResponse": {
+				"properties": {
+					"accessToken": {
+						"type": "string"
+					},
+					"tokenType": {
+						"type": "string",
+						"enum": [
+							"Bearer"
+						],
+						"nullable": false
+					},
+					"expiresIn": {
+						"type": "number",
+						"format": "double"
+					}
+				},
+				"required": [
+					"accessToken",
+					"tokenType",
+					"expiresIn"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -186,47 +354,6 @@
 					"tokenType",
 					"expiresIn",
 					"user"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"IAuthCredentials": {
-				"properties": {
-					"email": {
-						"type": "string"
-					},
-					"password": {
-						"type": "string"
-					}
-				},
-				"required": [
-					"email",
-					"password"
-				],
-				"type": "object",
-				"additionalProperties": false
-			},
-			"AccessTokenResponse": {
-				"properties": {
-					"accessToken": {
-						"type": "string"
-					},
-					"tokenType": {
-						"type": "string",
-						"enum": [
-							"Bearer"
-						],
-						"nullable": false
-					},
-					"expiresIn": {
-						"type": "number",
-						"format": "double"
-					}
-				},
-				"required": [
-					"accessToken",
-					"tokenType",
-					"expiresIn"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -475,6 +602,38 @@
 				"type": "object",
 				"additionalProperties": false
 			},
+			"UserKeys": {
+				"properties": {
+					"kdf": {
+						"$ref": "#/components/schemas/Kdf"
+					},
+					"protectedUserKey": {
+						"$ref": "#/components/schemas/EncString"
+					}
+				},
+				"required": [
+					"kdf",
+					"protectedUserKey"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
+			"UserKeysInput": {
+				"properties": {
+					"kdf": {
+						"$ref": "#/components/schemas/Kdf"
+					},
+					"protectedUserKey": {
+						"$ref": "#/components/schemas/EncString"
+					}
+				},
+				"required": [
+					"kdf",
+					"protectedUserKey"
+				],
+				"type": "object",
+				"additionalProperties": false
+			},
 			"Vault": {
 				"properties": {
 					"_id": {
@@ -693,8 +852,8 @@
 												"message": "The request is invalid.",
 												"details": [
 													{
-														"path": "password",
-														"message": "\"password\" length must be at least 8 characters long"
+														"path": "kdf.iterations",
+														"message": "\"kdf.iterations\" must be greater than or equal to 600000"
 													}
 												]
 											}
@@ -765,6 +924,7 @@
 						}
 					}
 				},
+				"description": "The client derives authHash and wraps its random user key before calling this endpoint; the\nmaster password is never sent. See SECURITY-DESIGN.md §7.",
 				"summary": "Create an account",
 				"tags": [
 					"Auth"
@@ -783,31 +943,24 @@
 				}
 			}
 		},
-		"/api/v1/auth/login": {
+		"/api/v1/auth/prelogin": {
 			"post": {
-				"operationId": "login",
+				"operationId": "prelogin",
 				"responses": {
 					"200": {
-						"description": "Signed in. The refresh token is set as an HttpOnly cookie scoped to /api/v1/auth",
+						"description": "Ok",
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/SessionResponse"
+									"$ref": "#/components/schemas/PreloginResponse"
 								},
 								"examples": {
 									"Example 1": {
 										"value": {
-											"accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-											"tokenType": "Bearer",
-											"expiresIn": 900,
-											"user": {
-												"_id": "6650f1a2b3c4d5e6f7a8b9c0",
-												"email": "jane.doe@example.com",
-												"firstName": "Jane",
-												"lastName": "Doe",
-												"roles": [],
-												"active": false,
-												"verified": false
+											"kdf": {
+												"name": "PBKDF2-SHA256",
+												"iterations": 600000,
+												"salt": "AAECAwQFBgcICQoLDA0ODw=="
 											}
 										}
 									}
@@ -815,8 +968,8 @@
 							}
 						}
 					},
-					"401": {
-						"description": "Wrong credentials or temporarily locked account",
+					"400": {
+						"description": "Invalid email",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -826,8 +979,14 @@
 									"Example 1": {
 										"value": {
 											"error": {
-												"code": "INVALID_CREDENTIALS",
-												"message": "Invalid email or password."
+												"code": "VALIDATION_ERROR",
+												"message": "The request is invalid.",
+												"details": [
+													{
+														"path": "email",
+														"message": "\"email\" must be a valid email"
+													}
+												]
 											}
 										}
 									}
@@ -876,7 +1035,8 @@
 						}
 					}
 				},
-				"summary": "Sign in with email and password",
+				"description": "Returns the parameters needed to derive the authHash. Unknown emails receive deterministic fake\nparameters, so the response never reveals whether an account exists.",
+				"summary": "Get the key derivation parameters for an email",
 				"tags": [
 					"Auth"
 				],
@@ -887,7 +1047,130 @@
 					"content": {
 						"application/json": {
 							"schema": {
-								"$ref": "#/components/schemas/IAuthCredentials"
+								"$ref": "#/components/schemas/PreloginInput"
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/auth/login": {
+			"post": {
+				"operationId": "login",
+				"responses": {
+					"200": {
+						"description": "Signed in. The refresh token is set as an HttpOnly cookie scoped to /api/v1/auth",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/LoginResponse"
+								},
+								"examples": {
+									"Example 1": {
+										"value": {
+											"accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+											"tokenType": "Bearer",
+											"expiresIn": 900,
+											"user": {
+												"_id": "6650f1a2b3c4d5e6f7a8b9c0",
+												"email": "jane.doe@example.com",
+												"firstName": "Jane",
+												"lastName": "Doe",
+												"roles": [],
+												"active": false,
+												"verified": false
+											},
+											"kdf": {
+												"name": "PBKDF2-SHA256",
+												"iterations": 600000,
+												"salt": "AAECAwQFBgcICQoLDA0ODw=="
+											},
+											"protectedUserKey": {
+												"v": 1,
+												"alg": "A256GCM",
+												"iv": "oKGio6Slpqeoqaqr",
+												"ct": "DxjqXwPIh0vrRR8idll+yxz34hFBIibyVsE3t7BPcm3f0PunK+Hcy57eYfqUkeQ6"
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Wrong credentials or temporarily locked account",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponseBody"
+								},
+								"examples": {
+									"Example 1": {
+										"value": {
+											"error": {
+												"code": "INVALID_CREDENTIALS",
+												"message": "Invalid email or master password."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Request sent from an untrusted origin (cross-site request)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponseBody"
+								},
+								"examples": {
+									"Example 1": {
+										"value": {
+											"error": {
+												"code": "FORBIDDEN",
+												"message": "Cross-site requests are not allowed."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests from this IP",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponseBody"
+								},
+								"examples": {
+									"Example 1": {
+										"value": {
+											"error": {
+												"code": "RATE_LIMITED",
+												"message": "Too many requests. Please try again later."
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				},
+				"description": "Returns the KDF parameters and the wrapped user key so the client can unlock the vault locally.",
+				"summary": "Sign in with email and authHash",
+				"tags": [
+					"Auth"
+				],
+				"security": [],
+				"parameters": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/LoginInput"
 							}
 						}
 					}
@@ -1877,6 +2160,193 @@
 					}
 				],
 				"parameters": []
+			}
+		},
+		"/api/v1/users/me/keys": {
+			"get": {
+				"operationId": "getMyKeys",
+				"responses": {
+					"200": {
+						"description": "Ok",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/UserKeys"
+								},
+								"examples": {
+									"Example 1": {
+										"value": {
+											"kdf": {
+												"name": "PBKDF2-SHA256",
+												"iterations": 600000,
+												"salt": "AAECAwQFBgcICQoLDA0ODw=="
+											},
+											"protectedUserKey": {
+												"v": 1,
+												"alg": "A256GCM",
+												"iv": "oKGio6Slpqeoqaqr",
+												"ct": "DxjqXwPIh0vrRR8idll+yxz34hFBIibyVsE3t7BPcm3f0PunK+Hcy57eYfqUkeQ6"
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing, invalid or expired access token",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponseBody"
+								},
+								"examples": {
+									"Example 1": {
+										"value": {
+											"error": {
+												"code": "UNAUTHORIZED",
+												"message": "Authentication is required."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "The account has no keys yet (first Google sign-in)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponseBody"
+								},
+								"examples": {
+									"Example 1": {
+										"value": {
+											"error": {
+												"code": "KEYS_NOT_SET",
+												"message": "This account has no encryption keys yet. Set a master password first."
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				},
+				"description": "Used to unlock the vault after a reload or an auto-lock: the client derives the wrap key from the\nmaster password and decrypts protectedUserKey locally.",
+				"summary": "Get the authenticated user's KDF parameters and wrapped user key",
+				"tags": [
+					"Users"
+				],
+				"security": [
+					{
+						"bearer": []
+					}
+				],
+				"parameters": []
+			},
+			"put": {
+				"operationId": "setMyKeys",
+				"responses": {
+					"200": {
+						"description": "Ok",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/UserKeys"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Invalid KDF parameters or wrapped key",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponseBody"
+								},
+								"examples": {
+									"Example 1": {
+										"value": {
+											"error": {
+												"code": "VALIDATION_ERROR",
+												"message": "The request is invalid.",
+												"details": [
+													{
+														"path": "kdf.iterations",
+														"message": "\"kdf.iterations\" must be greater than or equal to 600000"
+													}
+												]
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing, invalid or expired access token",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponseBody"
+								},
+								"examples": {
+									"Example 1": {
+										"value": {
+											"error": {
+												"code": "UNAUTHORIZED",
+												"message": "Authentication is required."
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The account already has keys",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponseBody"
+								},
+								"examples": {
+									"Example 1": {
+										"value": {
+											"error": {
+												"code": "CONFLICT",
+												"message": "Encryption keys are already set for this account."
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				},
+				"description": "Sets the keys of an account created through Google sign-in. Allowed only once, so a stolen session\ncannot replace them.",
+				"summary": "Set the authenticated user's KDF parameters and wrapped user key",
+				"tags": [
+					"Users"
+				],
+				"security": [
+					{
+						"bearer": []
+					}
+				],
+				"parameters": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/UserKeysInput"
+							}
+						}
+					}
+				}
 			}
 		},
 		"/api/v1/vaults": {

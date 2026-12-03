@@ -13,6 +13,7 @@ authRouter.use(requireTrustedOrigin);
 
 authRouter.post('/register', authHandler.registerHandler);
 
+authRouter.post('/prelogin', authHandler.preloginHandler);
 authRouter.post('/login', authHandler.loginHandler);
 authRouter.post('/refresh', authHandler.refreshHandler);
 authRouter.post('/logout', authHandler.logoutHandler);
